@@ -1,51 +1,57 @@
-# Challenge 2 
+# Challenge 3
 
 ## Overview of data
-This project predicts whether an online shopping session ends in a
-purchase (`Revenue=True`). 
 
-- F1 is used to measure purchases as it is the minority attribute in training
+Predict user ratings for items on a scale from 1 to 5.
+
+- 7,500 training ratings and 2,500 test observations.
+- 200 users and 200 items, with 81.25% matrix sparsity.
+- Users have 13–80 observed ratings and items have 23–67.
+- RMSE measures prediction error. Lower is better.
 
 ## Preprocessing and validation
 
-- `Revenue` is used as the target and excludes `ID` from predictions.
-
-- We used the Yeo–Johnson power transform to reduce skewness in numerical
-  features, then standardized them to a common scale.
-
-- Before one-hot encoding, we grouped categories that appeared in fewer than
-  1% of training sessions into an infrequent category for each feature. This
-  helps the models avoid learning overly specific patterns from rare browsers
-  or traffic sources. During cross-validation, preprocessing was fitted only
-  on the training portion of each fold.
-  
-- 80%/20% split holdout using stratified samples and `random_state=42`.
-
-- Compare baselines and tune our selected models using the five
-  stratified folds on the development set. Rank models by mean
-  CV F1 for `Revenue=True`.
+- Use `user_id` and `item_id` to predict `rating`. Exclude `ID` from modeling.
+- Reserve 20% (1,500 ratings) for holdout evaluation using `random_state=42`.
+- Tune models using the same five CV folds within the remaining 6,000 ratings.
+- Build each fold's training histories using only its training ratings.
+- Evaluate the CV-selected configurations on the same holdout pairs.
 
 ## Model comparison
 
-| Model	| Mean training F1 | Mean CV F1 | Holdout Validation F1 |
-|---|---:|---:|----:|
-| Logistic Regression | 0.694 |	0.693 | 0.646 |
-| Naïve Bayes | 0.648 | 0.650 | 0.611 |
-| K-Nearest Neighbors | 1.000 | 0.688 | 0.629 |
-| Support Vector Machine | 0.777 | 0.704 | 0.652 |
-| Decision Tree	| 0.716	| 0.695	| 0.644 |
-| Random Forest	| 0.754	| 0.710	| 0.660 |
-| Gradient Boost | 0.777 | 0.705 | 0.668 |
+| Model | Mean CV RMSE | Holdout RMSE |
+|---|---:|---:|
+| Mean baseline | 0.9957 | 1.0107 |
+| User-based KNN | 0.9212 | 0.8907 |
+| Item-based KNN | 0.9134 | 0.8961 |
+| Matrix factorization | **0.9048** | **0.8873** |
 
-- We used `GridSearchCV()` to tune all the individual models which showed a marginal
-increase without regression for all of our models. 
+- User-based KNN selected `KNNBaseline`, 30 neighbors, and MSD similarity.
+- Item-based KNN selected `KNNBaseline`, 30 neighbors, and cosine similarity.
+- KNN experiments tested `KNNWithMeans` and `KNNBaseline`, neighbor counts of 10, 20, 30, 40, and 60, and MSD, cosine, and Pearson baseline similarities. Pearson baseline shrinkage values were 25, 50, and 100.
+- SVD experiments tested 5–100 factors, 20–100 epochs, regularization values of 0.05–0.4, and learning rates of 0.002, 0.005, and 0.01.
 
+We initially attempted ensemble technique but lead to regression with the model. 
+We decided to go for a simple 5 fold cross validation since other techniques used 
+did not result in a significant evalutation metrics gain. 
 
 ## Final Result
 
-We selected **Gradient Boosting** because it achieved the highest holdout F1 for `Revenue=True`. We used five-fold cross-validation on the development set to tune the purchase probability cutoff from **50%** to **39.9%**. On the holdout set, this raised F1 from **0.662** to **0.668**, ahead of Random Forest (**0.660**). **Support Vector Machine** deserves acknoledgement given that our metrics showed a mean training F1 score of **0.777**, This showed promising performance compared to all other models at training but with holdout validation scores it proved to be inconsistent. Particulat discoveries worth highlight is our **K-Nearest Neighbors** model actually had a perfect score in training but had a significant drop at holdout **0.629**. This is probably expected behavior with KNN since the model predicted rows are available as neighbors at distance zero. The validation steps shows a more accurate representation of the models performance. 
+We selected **SVD** with `n_factors=100`, `n_epochs=100`,
+`reg_all=0.2`, `lr_all=0.005`, and `random_state=42`.
+It achieved the lowest mean CV RMSE (**0.9048**) and holdout RMSE
+(**0.8873**). Its mean training RMSE across CV folds was **0.6836**.
 
+The final model is refitted on all 7,500 training ratings to generate
+`predictions.csv` with 2,500 rows and columns `ID` and `rating`.
 
-We refit the selected pipeline model and generate the final predictions for the test CSV. 
-The submission records each predictions as a `Revenue` value of `True` or `False`.
+**Export correction needed:** The supplied notebook currently rounds predictions
+to integers. Its rounded holdout RMSE is **0.9367**, compared with **0.8873**
+for decimal predictions. Retain decimal predictions between 1 and 5 to follow
+the assignment instructions, and regenerate the CSV.
 
+## How to run
+
+- Install dependencies using `pip install`.
+- Place the supplied CSVs in `Raw_Data/`.
+- Open the final Challenge 3 notebook and run all cells in order.
